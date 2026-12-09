@@ -375,6 +375,34 @@ jobs:
               ;;
           esac
 
+  # The tap's own updater bumps the formula's and cask's versions and checksums
+  # in pull requests; it runs on a schedule, and this starts it at once.
+  # HOMEBREW_TAP_TOKEN: a fine-grained token for open-southeners/homebrew-tap
+  # with Contents read and write.
+  homebrew:
+    name: Update Homebrew formula and cask
+    needs: [publish, desktop]
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the tap to update rcomp-formula and rcomp-cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN}" ]]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN isn't set; the tap's scheduled update will pick up this release."
+            exit 0
+          fi
+          # One package per event; the tap queues them.
+          gh api repos/open-southeners/homebrew-tap/dispatches \
+            -f event_type=package-released \
+            -f 'client_payload[package]=rcomp-formula'
+          gh api repos/open-southeners/homebrew-tap/dispatches \
+            -f event_type=package-released \
+            -f 'client_payload[package]=rcomp-cask'
+
   announce:
     needs: [publish, desktop]
     if: ${{ !contains(github.ref_name, '-') }}
